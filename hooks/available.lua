@@ -1,4 +1,3 @@
-local cmd = require("cmd")
 local http = require("http")
 
 local REPO = "https://github.com/vim/vim"
@@ -69,7 +68,15 @@ end
 
 --- Lists numeric release tags of vim/vim (v9.1.1234, v8.2.0000, v7.4 ...), newest first.
 function PLUGIN:Available(ctx)
-    local out = cmd.exec("git ls-remote --tags --refs " .. REPO .. ".git")
+    -- The smart-HTTP ref advertisement that `git ls-remote` reads: every ref in
+    -- one response (about 2.4 MB, mostly refs/pull/*), so no git binary and no
+    -- API pagination or token needed. Peeled entries ("v9.1.0001^{}") don't
+    -- match the pattern below.
+    local resp, err = http.get({ url = REPO .. ".git/info/refs?service=git-upload-pack" })
+    if err ~= nil or resp.status_code ~= 200 then
+        error("failed to list vim tags: " .. tostring(err or resp.status_code))
+    end
+    local out = resp.body
     local versions = {}
     for tag in out:gmatch("refs/tags/v([%d%.]+)%s") do
         -- the pattern already skips tags with letters such as "7.0b01"
