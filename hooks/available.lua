@@ -10,6 +10,8 @@ local REPO = "https://github.com/vim/vim"
 -- minimum_release_age longer than the default window.
 local DATE_WINDOW_DAYS = tonumber(os.getenv("MISE_VIM_DATE_WINDOW_DAYS") or "") or 3
 local MAX_FEED_PAGES = math.max(1, math.ceil(DATE_WINDOW_DAYS * 1.5))
+local TAGS_PER_PAGE = 10
+local PARALLEL_PAGES = 5
 
 local function parts(v)
     local t = {}
@@ -19,8 +21,7 @@ local function parts(v)
     return t
 end
 
-local function newer(a, b)
-    local pa, pb = parts(a), parts(b)
+local function newer(pa, pb)
     for i = 1, math.max(#pa, #pb) do
         local x, y = pa[i] or -1, pb[i] or -1
         if x ~= y then
@@ -30,9 +31,48 @@ local function newer(a, b)
     return false
 end
 
+--- GETs all urls concurrently; returns responses by index (nil where a request failed).
+local function get_all(urls)
+    local responses, threads, failed = {}, {}, {}
+    for i, url in ipairs(urls) do
+        threads[i] = coroutine.create(function()
+            responses[i] = http.try_get({ url = url })
+        end)
+    end
+
+    -- mise's http functions yield while waiting for the network. Passing that
+    -- yield on to mise's own executor, instead of blocking on one request, is
+    -- what lets the requests overlap.
+    while true do
+        local waiting, pending = false, nil
+        for i, thread in ipairs(threads) do
+            if coroutine.status(thread) ~= "dead" then
+                local ok, value = coroutine.resume(thread)
+                if not ok then
+                    table.insert(failed, i)
+                elseif coroutine.status(thread) ~= "dead" then
+                    waiting, pending = true, value
+                end
+            end
+        end
+        if not waiting then
+            break
+        end
+        coroutine.yield(pending)
+    end
+
+    -- The above relies on undocumented mise behavior, so retry plainly.
+    for _, i in ipairs(failed) do
+        responses[i] = http.try_get({ url = urls[i] })
+    end
+    return responses
+end
+
 --- Returns { ["9.2.1302"] = "2026-11-05T21:52:12Z", ... } for recent tags.
+--- `versions` must be sorted newest first, like the feed: page boundaries are
+--- computed from it so that pages can be fetched concurrently.
 --- Failures are not fatal: versions are then just listed without dates.
-local function recent_tag_dates()
+local function recent_tag_dates(versions)
     local dates = {}
     -- RFC 3339 UTC strings compare correctly as plain strings.
     local ok, oldest_wanted = pcall(os.date, "!%Y-%m-%dT%H:%M:%SZ", os.time() - DATE_WINDOW_DAYS * 86400)
@@ -40,28 +80,35 @@ local function recent_tag_dates()
         oldest_wanted = nil
     end
 
-    local after = nil
-    for _ = 1, MAX_FEED_PAGES do
-        local url = REPO .. "/tags.atom" .. (after and ("?after=v" .. after) or "")
-        local resp = http.try_get({ url = url })
-        if not resp or resp.status_code ~= 200 or not resp.body then
-            break
+    for first = 1, MAX_FEED_PAGES, PARALLEL_PAGES do
+        local urls = {}
+        for page = first, math.min(first + PARALLEL_PAGES - 1, MAX_FEED_PAGES) do
+            local after = versions[(page - 1) * TAGS_PER_PAGE]
+            if page > 1 and not after then
+                break
+            end
+            table.insert(urls, REPO .. "/tags.atom" .. (after and ("?after=v" .. after) or ""))
         end
 
-        local last_version, last_date = nil, nil
-        for entry in resp.body:gmatch("<entry>(.-)</entry>") do
-            local version = entry:match("<title>v([%d%.]+)</title>")
-            local date = entry:match("<updated>([^<]+)</updated>")
-            if version and date then
-                dates[version] = date
-                last_version, last_date = version, date
+        local responses = get_all(urls)
+        local last_date = nil
+        for i = 1, #urls do
+            local resp = responses[i]
+            if resp and resp.status_code == 200 and resp.body then
+                for entry in resp.body:gmatch("<entry>(.-)</entry>") do
+                    local version = entry:match("<title>v([%d%.]+)</title>")
+                    local date = entry:match("<updated>([^<]+)</updated>")
+                    if version and date then
+                        dates[version] = date
+                        last_date = date
+                    end
+                end
             end
         end
 
-        if not last_version or (oldest_wanted and last_date < oldest_wanted) then
+        if not last_date or (oldest_wanted and last_date < oldest_wanted) then
             break
         end
-        after = last_version
     end
     return dates
 end
@@ -84,9 +131,16 @@ function PLUGIN:Available(ctx)
             table.insert(versions, tag)
         end
     end
-    table.sort(versions, newer)
+    -- Parse each version once: parsing inside the comparator dominates the sort.
+    local keys = {}
+    for _, v in ipairs(versions) do
+        keys[v] = parts(v)
+    end
+    table.sort(versions, function(a, b)
+        return newer(keys[a], keys[b])
+    end)
 
-    local dates = recent_tag_dates()
+    local dates = recent_tag_dates(versions)
     local result = {}
     for _, v in ipairs(versions) do
         table.insert(result, { version = v, created_at = dates[v] })
