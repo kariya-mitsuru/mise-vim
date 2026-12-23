@@ -45,13 +45,14 @@ mise install vim@ref:<commit sha>
 | `gui` | なし | `--enable-gui=`。`configure_options` 内の指定より優先（`auto` `no` `gtk2` `gnome2` `gtk3` `gtk4` `motif` `haiku` `photon` `carbon`） | `ASDF_VIM_GUI` |
 | `jobs` | `nproc` | `make -j` の並列数 | `ASDF_CONCURRENCY` |
 
-`configure_options` の既定値は mise-plugins/mise-vim（asdf）と同じです（`--with-compiledby` だけ `mise` に変更）:
+`configure_options` の既定値:
 
 ```
---with-tlib=ncurses --with-compiledby=mise --enable-multibyte --enable-cscope
---enable-terminal --enable-perlinterp --enable-rubyinterp --enable-python3interp
---enable-luainterp --enable-gui=no --without-x
+--with-compiledby=mise --enable-cscope --enable-perlinterp --enable-rubyinterp
+--enable-python3interp --enable-luainterp --enable-gui=no --without-x
 ```
+
+`:terminal` は `features` が `huge` なら自動で有効になります。`normal` で使う場合は `extra_configure_options = "--enable-terminal"` を指定してください。
 
 開発パッケージが見つからないインタプリタは、エラーにならずに組み込みなしでビルドされます。
 

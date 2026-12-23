@@ -2,14 +2,12 @@ local cmd = require("cmd")
 local file = require("file")
 local http = require("http")
 
--- Same defaults as the mise-plugins/mise-vim asdf plugin (compiledby changed).
 -- The *interp=yes options are skipped silently when the dev package is missing.
+-- --enable-cscope is only the configure default since 9.1.1589.
+-- --without-x alone is overridden by GUI auto-detection, so it needs --enable-gui=no.
 local DEFAULT_CONFIG = table.concat({
-    "--with-tlib=ncurses",
     "--with-compiledby=mise",
-    "--enable-multibyte",
     "--enable-cscope",
-    "--enable-terminal",
     "--enable-perlinterp",
     "--enable-rubyinterp",
     "--enable-python3interp",
@@ -41,7 +39,7 @@ end
 --- The version is a release tag without "v" (9.2.1302), or "ref:<git ref>"
 --- (ref:master, ref:<commit sha>) to build any branch, tag or commit.
 ---
---- Tool options (mise.toml), same defaults as asdf-vim:
+--- Tool options (mise.toml), with the asdf-vim equivalents:
 ---   features          tiny|normal|huge   (default "huge")      ASDF_VIM_TYPE
 ---   configure_options configure args (default: DEFAULT_CONFIG below)   ASDF_VIM_CONFIG
 ---   extra_configure_options  appended after configure_options (or its default)
