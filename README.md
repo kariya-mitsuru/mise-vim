@@ -48,11 +48,12 @@ mise install vim@ref:<commit sha>
 `configure_options` の既定値:
 
 ```
---with-compiledby=mise --enable-cscope
+--with-compiledby=mise --enable-cscope --enable-gui=no --without-x
 --enable-perlinterp=dynamic --enable-rubyinterp=dynamic
 --enable-python3interp=dynamic --enable-luainterp=dynamic
---enable-gui=no --without-x
 ```
+
+`features` が `tiny` のときは、インタプリタを組み込めないため `--enable-*interp` を付けません。
 
 `:terminal` は `features` が `huge` なら自動で有効になります。`normal` で使う場合は `extra_configure_options = "--enable-terminal"` を指定してください。
 

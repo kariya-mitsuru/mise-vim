@@ -2,19 +2,23 @@ local cmd = require("cmd")
 local file = require("file")
 local http = require("http")
 
--- The *interp options are skipped silently when the dev package is missing.
--- They are dynamic so that vim still starts when an interpreter library is upgraded or removed.
 -- --enable-cscope is only the configure default since 9.1.1589.
 -- --without-x alone is overridden by GUI auto-detection, so it needs --enable-gui=no.
 local DEFAULT_CONFIG = table.concat({
     "--with-compiledby=mise",
     "--enable-cscope",
+    "--enable-gui=no",
+    "--without-x",
+}, " ")
+
+-- Added to DEFAULT_CONFIG except for tiny, where configure rejects them.
+-- They are skipped silently when the dev package is missing.
+-- They are dynamic so that vim still starts when an interpreter library is upgraded or removed.
+local DEFAULT_INTERP_CONFIG = table.concat({
     "--enable-perlinterp=dynamic",
     "--enable-rubyinterp=dynamic",
     "--enable-python3interp=dynamic",
     "--enable-luainterp=dynamic",
-    "--enable-gui=no",
-    "--without-x",
 }, " ")
 
 local GUI_VALUES = {
@@ -42,7 +46,7 @@ end
 ---
 --- Tool options (mise.toml), with the asdf-vim equivalents:
 ---   features          tiny|normal|huge   (default "huge")      ASDF_VIM_TYPE
----   configure_options configure args (default: DEFAULT_CONFIG below)   ASDF_VIM_CONFIG
+---   configure_options configure args (default: DEFAULT_CONFIG and DEFAULT_INTERP_CONFIG above)   ASDF_VIM_CONFIG
 ---   extra_configure_options  appended after configure_options (or its default)
 ---   gui               --enable-gui=<value>, overrides the one in configure_options
 ---   jobs              make -j value       (default: nproc)
@@ -52,7 +56,13 @@ function PLUGIN:PostInstall(ctx)
     local options = ctx.options or {}
 
     local features = opt(options, "features") or "huge"
-    local config = opt(options, "configure_options") or DEFAULT_CONFIG
+    local config = opt(options, "configure_options")
+    if not config then
+        config = DEFAULT_CONFIG
+        if features ~= "tiny" then
+            config = config .. " " .. DEFAULT_INTERP_CONFIG
+        end
+    end
     local extra = opt(options, "extra_configure_options")
     if extra then
         config = config .. " " .. extra
