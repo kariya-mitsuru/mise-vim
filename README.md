@@ -48,13 +48,17 @@ mise install vim@ref:<commit sha>
 `configure_options` の既定値:
 
 ```
---with-compiledby=mise --enable-cscope --enable-perlinterp --enable-rubyinterp
---enable-python3interp --enable-luainterp --enable-gui=no --without-x
+--with-compiledby=mise --enable-cscope
+--enable-perlinterp=dynamic --enable-rubyinterp=dynamic
+--enable-python3interp=dynamic --enable-luainterp=dynamic
+--enable-gui=no --without-x
 ```
 
 `:terminal` は `features` が `huge` なら自動で有効になります。`normal` で使う場合は `extra_configure_options = "--enable-terminal"` を指定してください。
 
 開発パッケージが見つからないインタプリタは、エラーにならずに組み込みなしでビルドされます。
+
+インタプリタのライブラリは、使うときに読み込まれます（`dynamic`）。OS の更新などでライブラリ名が変わると、Vim は起動しますがその言語は使えなくなります。その場合は `mise install -f` で入れ直すか、`pythonthreedll` などのオプションでライブラリを指定してください。
 
 `CFLAGS` などの環境変数は mise の `install_env` で渡せます。
 

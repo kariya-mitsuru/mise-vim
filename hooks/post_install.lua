@@ -2,16 +2,17 @@ local cmd = require("cmd")
 local file = require("file")
 local http = require("http")
 
--- The *interp=yes options are skipped silently when the dev package is missing.
+-- The *interp options are skipped silently when the dev package is missing.
+-- They are dynamic so that vim still starts when an interpreter library is upgraded or removed.
 -- --enable-cscope is only the configure default since 9.1.1589.
 -- --without-x alone is overridden by GUI auto-detection, so it needs --enable-gui=no.
 local DEFAULT_CONFIG = table.concat({
     "--with-compiledby=mise",
     "--enable-cscope",
-    "--enable-perlinterp",
-    "--enable-rubyinterp",
-    "--enable-python3interp",
-    "--enable-luainterp",
+    "--enable-perlinterp=dynamic",
+    "--enable-rubyinterp=dynamic",
+    "--enable-python3interp=dynamic",
+    "--enable-luainterp=dynamic",
     "--enable-gui=no",
     "--without-x",
 }, " ")
